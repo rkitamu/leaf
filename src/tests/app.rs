@@ -1000,3 +1000,36 @@ fn main_line_numbers_config_initializes_and_preserves_across_load_path() {
     let _ = fs::remove_file(path1);
     let _ = fs::remove_file(path2);
 }
+
+#[test]
+fn parse_cli_accepts_no_mouse_capture() {
+    let args = vec![
+        "leaf".to_string(),
+        "--no-mouse-capture".to_string(),
+        "README.md".to_string(),
+    ];
+    let options = parse_cli(&args).unwrap();
+
+    assert!(options.no_mouse_capture);
+    assert_eq!(options.file_arg.as_deref(), Some("README.md"));
+}
+
+#[test]
+fn parse_cli_mouse_capture_is_on_without_flag() {
+    let args = vec!["leaf".to_string(), "README.md".to_string()];
+    let options = parse_cli(&args).unwrap();
+
+    assert!(!options.no_mouse_capture);
+}
+
+#[test]
+fn set_mouse_capture_off_then_toggle_back_on() {
+    let (ss, theme) = test_assets();
+    let (lines, toc, _, _) =
+        parse_markdown("body", &ss, &theme, &test_md_theme(), false, true).into();
+    let mut app = App::new(lines, toc, "test".to_string(), false, false, None, None);
+    app.set_mouse_capture(false);
+    assert!(!app.is_mouse_capture_enabled());
+    assert!(app.toggle_mouse_capture());
+    assert!(app.is_mouse_capture_enabled());
+}

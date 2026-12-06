@@ -162,6 +162,9 @@ leaf -e code TESTING.md
 # Cap the content width (min: 20)
 leaf --width 100 TESTING.md
 
+# Start with mouse capture off (toggle with Shift+M)
+leaf --no-mouse-capture TESTING.md
+
 # Stream Markdown from another CLI tool
 claude "explain Rust lifetimes" | leaf
 
@@ -282,6 +285,7 @@ This opens the configuration file in your editor. If the file does not exist yet
 theme = "ocean"              # arctic, forest, ocean, solarized-dark, or a custom theme file
 editor = "nano"              # any editor in PATH
 watch = false                # auto-reload when opening a file
+mouse-capture = true         # capture the mouse at startup (Shift+M toggles)
 width = 80                   # maximum content width (min: 20, default: terminal width)
 extras = ["txt", "rs"]       # extra file types shown in the picker
 file-picker-width = "75%"    # width of the file picker (fuzzy + file browser)
@@ -431,7 +435,7 @@ leaf --theme rose-pine README.md
 - **Clickable links** : *`Ctrl+Click` to open, double-click to copy, keyboard focus with `x/X`*.
 - **Code block interactions** : *Focus and copy with `y/Y` / `c/C`, or double-click on a block*.
 - **Text copy** : *Double-click to copy a word, `Ctrl+Double-Click` to copy a line (or a code line in a block)*.
-- **Mouse capture** : *`Shift+M` to toggle mouse capture and let the terminal handle selection*.
+- **Mouse capture** : *`Shift+M` to toggle mouse capture and let the terminal handle selection (start with it off via `--no-mouse-capture` or `mouse-capture = false`)*.
 - **Navigation** : *TOC sidebar, active section tracking, heading jumps, and search*.
 - **Terminal UX** : *Theme picker, help popup, file path popup, mouse and keyboard support*.
 - **Custom themes** : *TOML theme files inheriting from built-in presets with color overrides*.

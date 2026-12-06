@@ -610,3 +610,41 @@ fn parse_keep_soft_breaks_missing_defaults_to_none() {
     let config: LeafConfig = toml::from_str(toml).unwrap();
     assert_eq!(config.keep_soft_breaks, None);
 }
+
+#[test]
+fn parse_mouse_capture_false() {
+    let toml = r#"mouse-capture = false"#;
+    let config: LeafConfig = toml::from_str(toml).unwrap();
+    assert_eq!(config.mouse_capture, Some(false));
+}
+
+#[test]
+fn parse_mouse_capture_true() {
+    let toml = r#"mouse-capture = true"#;
+    let config: LeafConfig = toml::from_str(toml).unwrap();
+    assert_eq!(config.mouse_capture, Some(true));
+}
+
+#[test]
+fn parse_mouse_capture_missing_defaults_to_none() {
+    let toml = r#"theme = "ocean""#;
+    let config: LeafConfig = toml::from_str(toml).unwrap();
+    assert_eq!(config.mouse_capture, None);
+}
+
+#[test]
+fn resolve_mouse_capture_defaults_to_on() {
+    assert!(test_resolve_mouse_capture(false, None));
+}
+
+#[test]
+fn resolve_mouse_capture_uses_config_value() {
+    assert!(test_resolve_mouse_capture(false, Some(true)));
+    assert!(!test_resolve_mouse_capture(false, Some(false)));
+}
+
+#[test]
+fn resolve_mouse_capture_cli_flag_overrides_config() {
+    assert!(!test_resolve_mouse_capture(true, None));
+    assert!(!test_resolve_mouse_capture(true, Some(true)));
+}

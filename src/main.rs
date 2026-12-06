@@ -62,6 +62,8 @@ pub(crate) use render::wrap_path_lines;
 #[cfg(test)]
 pub(crate) use resolve_main_line_numbers as test_resolve_main_line_numbers;
 #[cfg(test)]
+pub(crate) use resolve_mouse_capture as test_resolve_mouse_capture;
+#[cfg(test)]
 pub(crate) use resolve_tab_title_length_n as test_resolve_tab_title_length_n;
 #[cfg(test)]
 pub(crate) use runtime::should_handle_key;
@@ -186,6 +188,13 @@ fn resolve_configured_width(
         }
     }
     config_width.map(|w| w.max(20))
+}
+
+fn resolve_mouse_capture(cli_no_mouse_capture: bool, config_value: Option<bool>) -> bool {
+    if cli_no_mouse_capture {
+        return false;
+    }
+    config_value.unwrap_or(true)
 }
 
 fn env_bool(name: &str) -> Option<bool> {
@@ -354,6 +363,7 @@ fn main() -> Result<()> {
     let CliOptions {
         picker,
         watch: watch_from_cli,
+        no_mouse_capture: cli_no_mouse_capture,
         debug_input,
         file_arg,
         theme: cli_theme,
@@ -399,6 +409,7 @@ fn main() -> Result<()> {
     };
 
     let watch_from_config = user_config.watch.unwrap_or(false);
+    let mouse_capture = resolve_mouse_capture(cli_no_mouse_capture, user_config.mouse_capture);
     let max_width = resolve_configured_width(cli_width, user_config.width);
     let main_line_numbers = resolve_main_line_numbers(user_config.main_line_numbers);
     let code_line_numbers = resolve_code_line_numbers(user_config.code_line_numbers);
@@ -705,6 +716,7 @@ fn main() -> Result<()> {
     }
     app.set_last_content_hash(last_content_hash);
     app.set_watch_from_config(watch_from_config);
+    app.set_mouse_capture(mouse_capture);
     app.set_max_width(max_width);
     app.set_tab_title_max_filename_len(tab_title_max_filename_len);
     app.set_tab_title_length(tab_title_length);
@@ -759,7 +771,7 @@ fn main() -> Result<()> {
     let mut stdout = io::stdout();
     terminal::set_tab_title(app.title_filename(), app.tab_title_max_filename_len());
     runtime::debug_log(debug_input, "terminal enter start");
-    let mut session = TerminalSession::enter(&mut stdout)?;
+    let mut session = TerminalSession::enter(&mut stdout, app.is_mouse_capture_enabled())?;
     runtime::debug_log(debug_input, "terminal enter done");
     let mut terminal = Terminal::new(CrosstermBackend::new(stdout))?;
     runtime::debug_log(debug_input, "terminal new done");

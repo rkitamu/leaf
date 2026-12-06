@@ -49,6 +49,8 @@ pub(crate) struct LeafConfig {
     pub(crate) theme: Option<String>,
     pub(crate) editor: Option<String>,
     pub(crate) watch: Option<bool>,
+    #[serde(rename = "mouse-capture")]
+    pub(crate) mouse_capture: Option<bool>,
     pub(crate) width: Option<usize>,
     pub(crate) extras: Vec<String>,
     #[serde(rename = "main-line-numbers")]

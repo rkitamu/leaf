@@ -61,6 +61,13 @@ theme = "ocean"
 # Default: false
 watch = false
 
+# Mouse capture at startup
+# When off, the terminal (or a multiplexer such as tmux) handles mouse
+# selection and copy instead of leaf. Can still be toggled with 'Shift+M'.
+# Priority: --no-mouse-capture flag > this setting > default (true)
+# Default: true
+# mouse-capture = true
+
 # Extra file types shown in the file picker
 # Add other extensions to also show them (without the dot).
 # Code files (py, sh, css, html...) get syntax highlighting.

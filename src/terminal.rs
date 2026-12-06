@@ -48,7 +48,9 @@ pub(crate) struct TerminalSession {
     screen_enabled: bool,
     synchronized_update: bool,
     alternate_screen_enabled: bool,
-    mouse_capture_enabled: bool,
+    // Shift+M can enable capture at any time, so once the session is entered
+    // it is always disabled on restore, whatever the startup setting was.
+    mouse_capture_cleanup: bool,
 }
 
 pub(crate) fn cleanup_terminal_state<F, G>(
@@ -87,22 +89,24 @@ where
 }
 
 impl TerminalSession {
-    pub(crate) fn enter(stdout: &mut io::Stdout) -> Result<Self> {
+    pub(crate) fn enter(stdout: &mut io::Stdout, mouse_capture: bool) -> Result<Self> {
         enable_raw_mode()?;
         let mut session = Self {
             raw_enabled: true,
             screen_enabled: false,
             synchronized_update: false,
             alternate_screen_enabled: false,
-            mouse_capture_enabled: false,
+            mouse_capture_cleanup: false,
         };
         execute!(stdout, BeginSynchronizedUpdate)?;
         session.synchronized_update = true;
         execute!(stdout, EnterAlternateScreen)?;
         session.screen_enabled = true;
         session.alternate_screen_enabled = true;
-        execute!(stdout, EnableMouseCapture)?;
-        session.mouse_capture_enabled = true;
+        session.mouse_capture_cleanup = true;
+        if mouse_capture {
+            execute!(stdout, EnableMouseCapture)?;
+        }
         Ok(session)
     }
 
@@ -145,9 +149,9 @@ impl TerminalSession {
             execute!(terminal.backend_mut(), EndSynchronizedUpdate)?;
             self.synchronized_update = false;
         }
-        if self.mouse_capture_enabled {
+        if self.mouse_capture_cleanup {
             execute!(terminal.backend_mut(), DisableMouseCapture)?;
-            self.mouse_capture_enabled = false;
+            self.mouse_capture_cleanup = false;
         }
         let alternate_screen_enabled = self.alternate_screen_enabled;
         cleanup_terminal_state(
@@ -176,10 +180,10 @@ impl Drop for TerminalSession {
             let _ = execute!(stdout, EndSynchronizedUpdate);
             self.synchronized_update = false;
         }
-        if self.mouse_capture_enabled {
+        if self.mouse_capture_cleanup {
             let mut stdout = io::stdout();
             let _ = execute!(stdout, DisableMouseCapture);
-            self.mouse_capture_enabled = false;
+            self.mouse_capture_cleanup = false;
         }
         let alternate_screen_enabled = self.alternate_screen_enabled;
         let _ = cleanup_terminal_state(

@@ -35,6 +35,7 @@ pub(crate) struct AutoCompleteArg {
 pub(crate) struct CliOptions {
     pub(crate) picker: bool,
     pub(crate) watch: bool,
+    pub(crate) no_mouse_capture: bool,
     pub(crate) last: bool,
     pub(crate) update: bool,
     pub(crate) config: Option<ConfigAction>,
@@ -109,6 +110,7 @@ pub(crate) fn usage_text() -> &'static str {
      \x20     --inline [SPEC]          Render to stdout (no TUI) [ansi|plain][:<width>]\n\
      \x20 -d, --diff [SPEC] [PATH]     View git diff [working|cached|<ref>] [<path>|<ref>]\n\
      \x20     --width <N>              Set maximum content width (min: 20)\n\
+     \x20     --no-mouse-capture       Start with mouse capture off (toggle with Shift+M)\n\
      \x20     --fuzzy [KEYWORD]        Open the fuzzy file picker (KEYWORD pre-fills the filter)\n\
      \x20     --picker                 Open the file browser picker\n\
      \x20 -H, --history [SPEC]         Open picker, or [edit|remove|list:<n>] file history\n\
@@ -162,6 +164,7 @@ pub(crate) fn parse_cli(args: &[String]) -> Result<CliOptions> {
                 options.fuzzy_query = Some(parse_fuzzy_query(arg["--fuzzy=".len()..].to_string())?);
             }
             "--watch" | "-w" => options.watch = true,
+            "--no-mouse-capture" => options.no_mouse_capture = true,
             "--update" => options.update = true,
             "--config" => {
                 let action = match iter.peek().map(|s| s.as_str()) {
@@ -305,7 +308,8 @@ pub(crate) fn parse_cli(args: &[String]) -> Result<CliOptions> {
             || options.debug_input
             || options.file_arg.is_some()
             || options.theme.is_some()
-            || options.editor.is_some();
+            || options.editor.is_some()
+            || options.no_mouse_capture;
         if has_other {
             anyhow::bail!("{name} must be used on its own");
         }
