@@ -41,6 +41,7 @@ struct Cluster<'a> {
     end_col: usize,
     role: Role,
     chip: bool,
+    code: bool,
 }
 
 pub(crate) fn is_word_char(prev: Option<char>, c: char, next: Option<char>) -> bool {
@@ -136,6 +137,7 @@ fn line_clusters<'a>(line: &'a Line<'_>, bullet_symbols: &[String]) -> Vec<Clust
         let blockquote_marker = span.content == BLOCKQUOTE_BAR;
         let border = span.content == "│";
         let chip = span.style.bg.is_some_and(|bg| chip_bgs.contains(&bg));
+        let code = span.style.bg == Some(theme.inline_code_bg);
         for (idx, symbol) in span.content.graphemes(true).enumerate() {
             let start_col = col;
             col += rendered_cluster_width(symbol);
@@ -157,6 +159,7 @@ fn line_clusters<'a>(line: &'a Line<'_>, bullet_symbols: &[String]) -> Vec<Clust
                     Role::Text
                 },
                 chip,
+                code,
             });
         }
     }
@@ -173,6 +176,32 @@ fn line_clusters<'a>(line: &'a Line<'_>, bullet_symbols: &[String]) -> Vec<Clust
         }
     }
     clusters
+}
+
+fn code_run(clusters: &[Cluster<'_>], hit: usize) -> (usize, usize) {
+    let mut first = hit;
+    while first > 0 && clusters[first - 1].code {
+        first -= 1;
+    }
+    let mut last = hit;
+    while clusters.get(last + 1).is_some_and(|c| c.code) {
+        last += 1;
+    }
+    (first, last)
+}
+
+/// A wrapped inline code chip loses its padding at the wrap point, so a run
+/// that ends the line without padding continues on the next line.
+fn code_run_wraps_after(clusters: &[Cluster<'_>], last: usize) -> bool {
+    last + 1 == clusters.len() && clusters[last].role != Role::Padding
+}
+
+/// Index of the code run that starts the line after its indentation, if any.
+fn leading_code_start(clusters: &[Cluster<'_>]) -> Option<usize> {
+    let first = clusters
+        .iter()
+        .position(|c| c.code || !c.symbol.trim().is_empty())?;
+    (clusters[first].code && clusters[first].role != Role::Padding).then_some(first)
 }
 
 fn border_positions(clusters: &[Cluster<'_>]) -> Vec<usize> {
@@ -238,6 +267,9 @@ impl App {
                 is_word_char(idx.checked_sub(1).and_then(char_at), c, char_at(idx + 1))
             })
         };
+        if clusters[hit].code {
+            return self.inline_code_at(line_idx, &clusters, hit);
+        }
         if !is_word(hit) {
             return None;
         }
@@ -265,6 +297,78 @@ impl App {
                 end_col: clusters[end].end_col,
             }],
         })
+    }
+
+    fn inline_code_at(
+        &self,
+        line_idx: usize,
+        clusters: &[Cluster<'_>],
+        hit: usize,
+    ) -> Option<CopyTarget> {
+        let line_clusters_at =
+            |idx: usize| line_clusters(&self.lines[idx], &self.list_bullet_symbols);
+        let paragraph = self.paragraph_at(line_idx);
+        let same_paragraph = |idx: usize| self.paragraph_at(idx) == paragraph;
+        let segment = |idx: usize, clusters: &[Cluster<'_>], first: usize, last: usize| {
+            let text: String = clusters[first..=last]
+                .iter()
+                .enumerate()
+                .filter(|(pos, c)| !(c.role == Role::Padding && (*pos == 0 || first + pos == last)))
+                .map(|(_, c)| c.symbol)
+                .collect();
+            let range = CopyRange {
+                line_idx: idx,
+                start_col: clusters[first].start_col,
+                end_col: clusters[last].end_col,
+            };
+            (text, range)
+        };
+
+        let (first, last) = code_run(clusters, hit);
+        let mut segments = vec![segment(line_idx, clusters, first, last)];
+
+        let mut idx = line_idx;
+        let mut starts_line = leading_code_start(clusters) == Some(first);
+        while starts_line && idx > 0 && same_paragraph(idx - 1) {
+            let prev = line_clusters_at(idx - 1);
+            let Some(prev_last) = prev.len().checked_sub(1) else {
+                break;
+            };
+            if !prev[prev_last].code || !code_run_wraps_after(&prev, prev_last) {
+                break;
+            }
+            idx -= 1;
+            let (prev_first, _) = code_run(&prev, prev_last);
+            segments.insert(0, segment(idx, &prev, prev_first, prev_last));
+            starts_line = leading_code_start(&prev) == Some(prev_first);
+        }
+
+        let mut idx = line_idx;
+        let mut wraps = code_run_wraps_after(clusters, last);
+        while wraps && idx + 1 < self.lines.len() && same_paragraph(idx + 1) {
+            let next = line_clusters_at(idx + 1);
+            let Some(next_first) = leading_code_start(&next) else {
+                break;
+            };
+            idx += 1;
+            let (_, next_last) = code_run(&next, next_first);
+            segments.push(segment(idx, &next, next_first, next_last));
+            wraps = code_run_wraps_after(&next, next_last);
+        }
+
+        let mut text = String::new();
+        let mut ranges = Vec::new();
+        for (part, range) in segments {
+            if !text.is_empty() {
+                text.push_str(soft_break_joiner(
+                    text.chars().next_back(),
+                    part.chars().next(),
+                ));
+            }
+            text.push_str(&part);
+            ranges.push(range);
+        }
+        (!text.trim().is_empty()).then_some(CopyTarget { text, ranges })
     }
 
     pub(crate) fn logical_line_at(&self, col: u16, row: u16) -> Option<CopyTarget> {

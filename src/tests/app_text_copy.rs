@@ -664,7 +664,85 @@ fn inline_chip_spaces_survive_paragraph_wrapping() {
         ["Run cargo test --all then read the long explanation that follows here"]
     );
     let (copied, _) = double_click(&mut app, text_cell(&buffer, "cargo"), KeyModifiers::NONE);
-    assert_eq!(copied, ["cargo"]);
+    assert_eq!(copied, ["cargo test --all"]);
     let range = app.copy_highlight().unwrap().0[0];
-    assert_eq!(range.end_col - range.start_col, " cargo".len());
+    assert_eq!(range.end_col - range.start_col, " cargo test --all ".len());
+}
+
+#[test]
+fn double_click_copies_whole_inline_code_with_spaces() {
+    let _guard = lock_theme_test_state();
+    let source = "Run `cargo test --all` now";
+    for text in ["cargo", "test", "--all"] {
+        assert_eq!(
+            copy_at(source, text, KeyModifiers::NONE),
+            ["cargo test --all"],
+            "{text:?}"
+        );
+    }
+    assert_eq!(copy_at(source, "now", KeyModifiers::NONE), ["now"]);
+    assert_eq!(
+        copy_at("Use `a, b; c` here", "b", KeyModifiers::NONE),
+        ["a, b; c"]
+    );
+
+    let highlight = app_theme().markdown.search_highlight_bg;
+    let mut app = app_for(source);
+    let buffer = draw(&mut app, WIDTH, HEIGHT);
+    let (column, row) = text_cell(&buffer, "test");
+    double_click(&mut app, (column, row), KeyModifiers::NONE);
+    let after = draw(&mut app, WIDTH, HEIGHT);
+    let (start, _) = text_cell(&buffer, "cargo");
+    let (end, _) = text_cell(&buffer, "--all");
+    assert_eq!(after[(start - 1, row)].bg, highlight);
+    assert_eq!(after[(end + 5, row)].bg, highlight);
+    assert_ne!(after[(end + 7, row)].bg, highlight);
+}
+
+#[test]
+fn double_click_copies_inline_code_wrapped_over_two_lines() {
+    let _guard = lock_theme_test_state();
+    let source =
+        "Some leading words here and then `a very long inline code chip that wraps over` end";
+    let mut app = app_for(source);
+    let buffer = draw(&mut app, WIDTH, HEIGHT);
+    assert_ne!(
+        text_cell(&buffer, "inline").1,
+        text_cell(&buffer, "wraps").1,
+        "chip must wrap"
+    );
+    for text in ["very", "wraps"] {
+        let (copied, _) = double_click(&mut app, text_cell(&buffer, text), KeyModifiers::NONE);
+        assert_eq!(
+            copied,
+            ["a very long inline code chip that wraps over"],
+            "{text:?}"
+        );
+        let ranges = app.copy_highlight().unwrap().0.clone();
+        assert_eq!(ranges.len(), 2, "{text:?}");
+        assert_eq!(ranges[1].line_idx, ranges[0].line_idx + 1, "{text:?}");
+    }
+    let (copied, _) = double_click(&mut app, text_cell(&buffer, "end"), KeyModifiers::NONE);
+    assert_eq!(copied, ["end"]);
+}
+
+#[test]
+fn double_click_copies_inline_code_wrapped_in_list_item() {
+    let _guard = lock_theme_test_state();
+    let source =
+        "- list item text goes here with `some code that will wrap across the line end` ok";
+    assert_eq!(
+        copy_at(source, "across", KeyModifiers::NONE),
+        ["some code that will wrap across the line end"]
+    );
+    assert_eq!(copy_at(source, "ok", KeyModifiers::NONE), ["ok"]);
+}
+
+#[test]
+fn double_click_in_math_and_mark_chips_still_copies_a_word() {
+    let _guard = lock_theme_test_state();
+    let source = "Area $a + b$ and ==marked text== end";
+    assert_eq!(copy_at(source, "b", KeyModifiers::NONE), ["b"]);
+    assert_eq!(copy_at(source, "marked", KeyModifiers::NONE), ["marked"]);
+    assert_eq!(copy_at(source, "text", KeyModifiers::NONE), ["text"]);
 }
